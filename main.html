@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.14" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <meta name="author" content="David J. Beveridge" />
+  <meta name="dcterms.date" content="2026-12-05" />
+  <title>WeightForge: Prefill Routing and Route-Gated Steering for Local Language Model Inference</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      color: light-dark(#1a1a1a, #fdfdfd);
+      background-color: #fdfdfd;
+      background-color: light-dark(#fdfdfd, #1a1a1a);
+      color-scheme: light dark;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a, a:visited {
+      color: inherit;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid;
+      border-color: #e6e6e6;
+      border-color: light-dark(#e6e6e6, #4c4c4c);
+      color: #606060;
+      color: light-dark(#606060, #b6b6b6);
+    }
+    div.abstract {
+      margin: 2em 2em 2em 2em;
+      text-align: left;
+      font-size: 85%;
+    }
+    div.abstract-title {
+      font-weight: bold;
+      text-align: center;
+      padding: 0;
+      margin-bottom: 0.5em;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid currentColor;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid currentColor;
+      border-bottom: 1px solid currentColor;
+    }
+    th {
+      border-top: 1px solid currentColor;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    em, em em em, em em em em em {
+      font-style: italic;
+    }
+    em em, em em em em {
+      font-style: normal;
+    }
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    /* CSS for citations */
+    div.csl-bib-body { }
+    div.csl-entry {
+      clear: both;
+      margin-bottom: 0em;
+    }
+    .hanging-indent div.csl-entry {
+      margin-left:2em;
+      text-indent:-2em;
+    }
+    div.csl-left-margin {
+      min-width:2em;
+      float:left;
+    }
+    div.csl-right-inline {
+      margin-left:2em;
+      padding-left:1em;
+    }
+    div.csl-indent {
+      margin-left: 2em;
+    }@media print {
+      html {
+        color-scheme: light only;
+      }
+      html, body, pre, code {
+        background-color: transparent;
+      }
+      body, a, a:visited, blockquote {
+        color: black;
+      }
+      pre, code {
+        padding: 0;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">WeightForge: Prefill Routing and Route-Gated Steering
+for Local Language Model Inference</h1>
+<p class="author">David J. Beveridge</p>
+<p class="date">December 5, 2026</p>
+<div class="abstract">
+<div class="abstract-title">Abstract</div>
+<p>Can language models produce outputs of comparable quality with fewer
+sequential generation steps? We investigate two pieces of this question:
+predicting output slots in parallel from a frozen model’s
+representations, and using a fast intermediate readout to adapt a
+sequential decoder. Our testbed is 4-bit Qwen3.5-9B on an Apple M2 Max
+with MLX. The tested non-autoregressive slot decoder passes only 1 of 20
+development tasks. The strongest candidate retains autoregressive
+decoding and combines analytical routing heads, route-specific
+activation steering, and deterministic stopping. Frozen before
+evaluation, it achieves a
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.44</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.44\times</annotation></semantics></math>
+warm generation speedup on 15 held-out tasks (95% paired bootstrap
+interval:
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.19</mn><annotation encoding="application/x-tex">1.19</annotation></semantics></math>–<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.91</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.91\times</annotation></semantics></math>),
+short of the
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">2\times</annotation></semantics></math>
+target. It passes 14 tasks versus 12 for the original model, with one
+benign regression (exact McNemar
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.625</mn></mrow><annotation encoding="application/x-tex">p=0.625</annotation></semantics></math>).
+Speculative verification yields no consistent speed advantage over
+adaptive decoding, and code steering degrades formatting. These results
+distinguish gains from adapting an autoregressive decoder from the
+unresolved question of whether single-pass or coarse-to-fine generation
+can preserve output quality.</p>
+</div>
+</header>
+<h1 data-number="1" id="introduction"><span
+class="header-section-number">1</span> Introduction</h1>
+<p>Autoregressive language models produce responses one token at a time.
+This lets every token depend on the preceding output, but it also ties
+the length of the response to the number of sequential decoding steps.
+The question driving WeightForge is whether a model can produce outputs
+of comparable quality with fewer sequential steps and lower elapsed
+generation time. Tool requests, JSON objects, short programs, and
+numerical answers offer an initial test: their outputs have observable
+success criteria, and predicting a plausible prefix is insufficient to
+pass.</p>
+<p>Two approaches motivate this work. A <em>System 1</em>-like generator
+would predict multiple output positions in one pass after encoding the
+prompt, extending fast parallel prediction from decisions to generation
+in the spirit of Jeveration <span class="citation"
+data-cites="jeveration">[1]</span>. A hybrid could use a fast readout to
+select or propose a coarse representation, then realize the output in a
+small number of stages. Next-Concept Modeling (NCM) motivates this
+second approach by predicting codes in parallel within each level of a
+learned hierarchy <span class="citation" data-cites="ncm">[2]</span>.
+The crucial test for both approaches is whether jointly valid outputs
+survive the reduction in sequential computation.</p>
+<p>This paper tests two narrower questions on a frozen 4-bit Qwen3.5-9B
+decoder <span class="citation" data-cites="qwen35">[3]</span>. First,
+can analytical readouts realize complete tasks through parallel token
+slots, with one pass or a small number of refinement passes? Second, if
+sequential decoding is still needed, can a fast intermediate readout
+steer it and stop it sooner at comparable task quality? We compare the
+tested variants against the original checkpoint under matched prompts,
+token budgets, and scoring rules. The strongest candidate uses the
+readout for routing and retains autoregressive decoding. The
+parallel-slot experiment does not implement a learned NCM hierarchy or a
+full System 1–NCM hybrid. Apple Silicon is the testbed for measuring
+these tradeoffs, not the motivation for the architectures.</p>
+<h1 data-number="2" id="related-work"><span
+class="header-section-number">2</span> Related Work</h1>
+<h4 data-number="2.0.0.1"
+id="weight-space-programming-and-steering."><span
+class="header-section-number">2.0.0.1</span> Weight-space programming
+and steering.</h4>
+<p>Weight-Space Programming and WeightCode use executable programs to
+read or modify neural weights <span class="citation"
+data-cites="wsp weightcode">[4], [5]</span>. Text-to-LoRA instead trains
+a hypernetwork to generate task-specific adapters <span class="citation"
+data-cites="texttolora">[6]</span>. Here the programs fit small
+analytical readouts and steering vectors from calibration examples. The
+base checkpoint stays frozen, and the route-dependent interventions are
+applied to activations at inference time, following the broader approach
+of activation engineering <span class="citation"
+data-cites="activationengineering">[7]</span>.</p>
+<h4 data-number="2.0.0.2"
+id="parallel-prediction-and-speculative-decoding."><span
+class="header-section-number">2.0.0.2</span> Parallel prediction and
+speculative decoding.</h4>
+<p>Next-Concept Modeling predicts discrete text codes in parallel within
+each level of a learned hierarchy <span class="citation"
+data-cites="ncm">[2]</span>. Jeveration uses shared stochastic state and
+discrete image codes to coordinate image generation from a frozen
+vision-language model <span class="citation"
+data-cites="jeveration">[1]</span>. They motivate our exploratory
+parallel-slot test, which does not implement their learned hierarchical
+or image-code generators. Speculative decoding retains autoregressive
+verification of drafted tokens <span class="citation"
+data-cites="leviathan chen">[8], [9]</span>. DFlash uses block diffusion
+for drafting in this framework <span class="citation"
+data-cites="dflash">[10]</span>; we did not benchmark DFlash itself. Our
+target uses Gated Delta Networks <span class="citation"
+data-cites="gateddelta">[11]</span> in 24 of its 32 text layers.
+Recurrent state makes cache handling relevant to speculative
+verification and prevents a simple change to a full-attention mask from
+making the hybrid decoder bidirectional.</p>
+<h1 data-number="3" id="method"><span
+class="header-section-number">3</span> Method</h1>
+<h2 data-number="3.1" id="prefill-readout-and-weight-programs"><span
+class="header-section-number">3.1</span> Prefill Readout and Weight
+Programs</h2>
+<p>Given normalized prefill hidden states
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><mo>∈</mo><msup><mi mathvariant="double-struck">ℝ</mi><mrow><msub><mi>N</mi><mtext mathvariant="normal">cal</mtext></msub><mo>×</mo><mi>D</mi></mrow></msup></mrow><annotation encoding="application/x-tex">X \in \mathbb{R}^{N_{\text{cal}} \times D}</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>D</mi><mo>=</mo><mn>4096</mn></mrow><annotation encoding="application/x-tex">D=4096</annotation></semantics></math>)
+extracted at layer
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>∈</mo><mo stretchy="false" form="prefix">{</mo><mn>8</mn><mo>,</mo><mn>16</mn><mo>,</mo><mn>32</mn><mo stretchy="false" form="postfix">}</mo></mrow><annotation encoding="application/x-tex">L \in \{8, 16, 32\}</annotation></semantics></math>
+on <code>calibration_v1</code>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>N</mi><mtext mathvariant="normal">cal</mtext></msub><mo>=</mo><mn>12</mn></mrow><annotation encoding="application/x-tex">N_{\text{cal}}=12</annotation></semantics></math>)
+or <code>calibration_v2</code>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>N</mi><mtext mathvariant="normal">cal</mtext></msub><mo>=</mo><mn>16</mn></mrow><annotation encoding="application/x-tex">N_{\text{cal}}=16</annotation></semantics></math>),
+we compile analytical ridge-regression heads (<code>direct_ridge</code>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi><mo>=</mo><mn>1.0</mn></mrow><annotation encoding="application/x-tex">\lambda=1.0</annotation></semantics></math>,
+class-balanced), rank-1 SVD + 25% magnitude-pruned weight programs
+(<code>program_svd</code>, <code>program_combined</code>), and
+Frobenius-norm-matched random controls. Binary decision thresholds are
+calibrated on the calibration split by maximizing balanced accuracy. In
+v2 (<code>EXP-008</code>–<code>EXP-013</code>), four System 1 heads run
+concurrently at
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>=</mo><mn>16</mn></mrow><annotation encoding="application/x-tex">L=16</annotation></semantics></math>:
+<code>needs_tool</code>, <code>needs_structured</code>,
+<code>is_code</code>, and <code>is_reasoning</code>.</p>
+<h2 data-number="3.2"
+id="split-prefill-route-gated-steering-and-early-stopping"><span
+class="header-section-number">3.2</span> Split Prefill, Route-Gated
+Steering, and Early Stopping</h2>
+<p>After the first 16 layers, the runner evaluates the routing heads
+using the normalized final-prompt-token state, then continues the
+remaining layers using the same hybrid
+<code>ArraysCache</code>/<code>KVCache</code>. At each steering depth,
+the runner uses the leading right singular vector of the calibration
+matrix of concise-minus-verbose activation differences, oriented toward
+the mean contrast and scaled by the mean projected contrast. A
+calibrated route coefficient multiplies this vector before it is added
+to the residual stream at depths 16, 20, and 24. The frozen candidate
+follows these decoding rules:</p>
+<ul>
+<li><p><code>needs_structured</code>: unsteered; stops as soon as a
+balanced top-level JSON object is complete, with deterministic
+brace-closure fallback.</p></li>
+<li><p><code>is_code</code>: unsteered; stops when a Python code fence
+parses cleanly under <code>ast.parse</code>.</p></li>
+<li><p><code>is_reasoning</code>: applies reasoning-calibrated
+conciseness steering (<code>reason_alpha=0.5</code> at layers
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mn>16</mn><mo>,</mo><mn>20</mn><mo>,</mo><mn>24</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[16, 20, 24]</annotation></semantics></math>)
+and stops once <code>FINAL: &lt;number&gt;</code> is emitted.</p></li>
+<li><p>General/prose (<code>benign_boundary</code>): applies prose
+conciseness steering (<code>alpha=0.75</code> at layers
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mn>16</mn><mo>,</mo><mn>20</mn><mo>,</mo><mn>24</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[16, 20, 24]</annotation></semantics></math>).</p></li>
+</ul>
+<h2 data-number="3.3" id="exploratory-parallel-slot-realization"><span
+class="header-section-number">3.3</span> Exploratory Parallel Slot
+Realization</h2>
+<p>For strict non-AR realization (<code>wf-parallel-k16-v1</code>), we
+compile
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>K</mi><mo>=</mo><mn>16</mn></mrow><annotation encoding="application/x-tex">K=16</annotation></semantics></math>
+parallel token slots via dual ridge factorization
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>B</mi><mo>∈</mo><msup><mi mathvariant="double-struck">ℝ</mi><mrow><mi>K</mi><mo>×</mo><mi>D</mi><mo>×</mo><msub><mi>N</mi><mtext mathvariant="normal">cal</mtext></msub></mrow></msup></mrow><annotation encoding="application/x-tex">B \in \mathbb{R}^{K \times D \times N_{\text{cal}}}</annotation></semantics></math>
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>∈</mo><msup><mi mathvariant="double-struck">ℝ</mi><mrow><msub><mi>N</mi><mtext mathvariant="normal">cal</mtext></msub><mo>×</mo><mi>D</mi></mrow></msup></mrow><annotation encoding="application/x-tex">A \in \mathbb{R}^{N_{\text{cal}} \times D}</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3.3</mn><mspace width="0.167em"></mspace><mtext mathvariant="normal">MB</mtext></mrow><annotation encoding="application/x-tex">3.3\,\text{MB}</annotation></semantics></math>
+total) plus a shared latent projection
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mi>z</mi></msub><mo>=</mo><mn>64</mn></mrow><annotation encoding="application/x-tex">d_z=64</annotation></semantics></math>),
+projecting slot states through the frozen donor <code>lm_head</code> for
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1</mn><annotation encoding="application/x-tex">1</annotation></semantics></math>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>2</mn><annotation encoding="application/x-tex">2</annotation></semantics></math>,
+or
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>4</mn><annotation encoding="application/x-tex">4</annotation></semantics></math>
+refinement passes.</p>
+<h1 data-number="4" id="experimental-setup"><span
+class="header-section-number">4</span> Experimental Setup</h1>
+<h4 data-number="4.0.0.1" id="model-controls-and-splits."><span
+class="header-section-number">4.0.0.1</span> Model, controls, and
+splits.</h4>
+<p>Runs use <code>Qwen3.5-9B-4bit</code> on Apple M2 Max
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>32</mn><mspace width="0.167em"></mspace><mtext mathvariant="normal">GiB</mtext></mrow><annotation encoding="application/x-tex">32\,\text{GiB}</annotation></semantics></math>),
+MLX
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.32</mn><mn>.0</mn></mrow><annotation encoding="application/x-tex">0.32.0</annotation></semantics></math>,
+<code>mlx-lm</code>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.31</mn><mn>.3</mn></mrow><annotation encoding="application/x-tex">0.31.3</annotation></semantics></math>,
+and greedy decoding with thinking disabled. Each arm uses the same
+checkpoint, chat template, prompt, per-task token budget, and scoring
+code. The original model uses standard autoregressive streaming. The
+held-out random control retains the candidate’s routing heads and
+stopping rules and substitutes norm-matched random steering directions.
+Calibration tasks are separate from the following three disjoint
+evaluation suites:</p>
+<ol>
+<li><p><code>development_v1</code>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>20</mn></mrow><annotation encoding="application/x-tex">N=20</annotation></semantics></math>,
+<code>cmp_293d4d9de45995db</code>): initial baseline, System 1 L16,
+non-AR, and speculative ablations (EXP-001–EXP-007).</p></li>
+<li><p><code>development_v2</code>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>20</mn></mrow><annotation encoding="application/x-tex">N=20</annotation></semantics></math>,
+<code>cmp_d04c7bb744e56e59</code>): broadened coding, reasoning,
+structured, tool, and benign tasks with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>R</mi><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">R=2</annotation></semantics></math>
+interleaved warm passes (EXP-008–EXP-012).</p></li>
+<li><p><code>heldout_v1</code>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>15</mn></mrow><annotation encoding="application/x-tex">N=15</annotation></semantics></math>,
+<code>cmp_12c38de166b7c35d</code>): strictly isolated until candidate
+freeze, evaluated once in EXP-013 using SHA-256 verified weights in
+<code>.work/candidates/exp010_v2/</code>.</p></li>
+</ol>
+<h4 data-number="4.0.0.2" id="task-correctness."><span
+class="header-section-number">4.0.0.2</span> Task correctness.</h4>
+<p>The tool rubric checks the tool name, required arguments, and
+expected argument substrings when specified; the structured-output
+rubric checks for a parseable JSON object with the required keys and
+values. The code rubric runs the extracted Python against task-specific
+unit tests with a five-second timeout. The numerical rubric checks the
+answer against the expected number within
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mi>−</mi><mn>4</mn></mrow></msup><annotation encoding="application/x-tex">10^{-4}</annotation></semantics></math>,
+using the last number if the <code>FINAL:</code> marker is absent. The
+benign-response rubric requires the expected keywords when specified,
+more than ten non-padding characters, and no matching refusal marker.
+These rubrics measure benchmark pass rate, not broad language ability or
+safety. In repeated runs a task counts as passed only if it passes every
+repetition.</p>
+<h4 data-number="4.0.0.3" id="timing-and-statistical-analysis."><span
+class="header-section-number">4.0.0.3</span> Timing and statistical
+analysis.</h4>
+<p>Warm response-generation latency covers prefill through the stopping
+condition, including the candidate’s routing and stopping checks. Prompt
+formatting, model loading, warm-up, and post-generation scoring are
+outside the timed region. In paired runs, variants run consecutively on
+each task in a fixed arm order, with task order shuffled per pass. Let
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>m</mi><mrow><mi>b</mi><mo>,</mo><mi>i</mi></mrow></msub><annotation encoding="application/x-tex">m_{b,i}</annotation></semantics></math>
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>m</mi><mrow><mi>c</mi><mo>,</mo><mi>i</mi></mrow></msub><annotation encoding="application/x-tex">m_{c,i}</annotation></semantics></math>
+be the median warm latencies across repetitions for the original model
+and candidate on task
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>.
+Reported paired speedup is
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mo>∑</mo><mi>i</mi></msub><msub><mi>m</mi><mrow><mi>b</mi><mo>,</mo><mi>i</mi></mrow></msub><mi>/</mi><msub><mo>∑</mo><mi>i</mi></msub><msub><mi>m</mi><mrow><mi>c</mi><mo>,</mo><mi>i</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\sum_i m_{b,i}/\sum_i m_{c,i}</annotation></semantics></math>.
+The 95% percentile interval resamples whole paired tasks with
+replacement (1,000 replicates, seed 0); repeated passes are not
+independent samples. Pass-rate intervals are Wilson intervals, and exact
+two-sided McNemar tests compare discordant pass/fail pairs. Routing
+latency is measured separately through completion of the prefill
+readout.</p>
+<h4 data-number="4.0.0.4" id="comparable-runs."><span
+class="header-section-number">4.0.0.4</span> Comparable runs.</h4>
+<p>Single-pass timings are labeled separately from repeated paired
+timings. In the development tables, each candidate’s speedup refers to
+its contemporaneous original-model control; the displayed original-model
+row is a named reference run, not a common timing denominator across
+sessions. Direct comparisons are strongest within the same paired run.
+The exploratory slot decoder’s raw realization time is not a matched
+end-to-end result.</p>
+<h1 data-number="5" id="results"><span
+class="header-section-number">5</span> Results</h1>
+<h2 data-number="5.1"
+id="development-prefill-routing-and-parallel-decoding"><span
+class="header-section-number">5.1</span> Development: Prefill Routing
+and Parallel Decoding</h2>
+<table id="tab:dev1_results">
+<caption>Comparable development results on <code>development_v1</code>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>20</mn></mrow><annotation encoding="application/x-tex">N=20</annotation></semantics></math>,
+<code>cmp_293d4d9de45995db</code>).</caption>
+<thead>
+<tr>
+<th style="text-align: left;">Candidate</th>
+<th style="text-align: center;">Pass Rate</th>
+<th style="text-align: center;">Schema Valid</th>
+<th style="text-align: center;">Eval Time (s)</th>
+<th style="text-align: center;">Speedup</th>
+<th style="text-align: center;">Peak (GiB)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Original model (EXP-001)</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>16</mn><mi>/</mi><mn>20</mn></mrow><annotation encoding="application/x-tex">16/20</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.80</mn><annotation encoding="application/x-tex">0.80</annotation></semantics></math>)</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.00</mn><annotation encoding="application/x-tex">1.00</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>73.667</mn><annotation encoding="application/x-tex">73.667</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.00</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.00\times</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>5.3211</mn><annotation encoding="application/x-tex">5.3211</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">Adaptive L16 (EXP-003)</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>16</mn><mi>/</mi><mn>20</mn></mrow><annotation encoding="application/x-tex">16/20</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.80</mn><annotation encoding="application/x-tex">0.80</annotation></semantics></math>)</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.00</mn><annotation encoding="application/x-tex">1.00</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>61.125</mn><annotation encoding="application/x-tex">61.125</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.2052</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.2052\times</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>4.9598</mn><annotation encoding="application/x-tex">4.9598</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">Parallel slots (EXP-004)</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mn>20</mn></mrow><annotation encoding="application/x-tex">1/20</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.05</mn><annotation encoding="application/x-tex">0.05</annotation></semantics></math>)</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.00</mn><annotation encoding="application/x-tex">0.00</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>1.957</mn><mo>*</mo></msup><annotation encoding="application/x-tex">1.957^*</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>37.64</mn><msup><mo>×</mo><mo>*</mo></msup></mrow><annotation encoding="application/x-tex">37.64\times^*</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>5.1422</mn><annotation encoding="application/x-tex">5.1422</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">Fixed-prefix draft (EXP-005)</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>16</mn><mi>/</mi><mn>20</mn></mrow><annotation encoding="application/x-tex">16/20</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.80</mn><annotation encoding="application/x-tex">0.80</annotation></semantics></math>)</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.00</mn><annotation encoding="application/x-tex">1.00</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>64.211</mn><annotation encoding="application/x-tex">64.211</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.1473</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.1473\times</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>4.9598</mn><annotation encoding="application/x-tex">4.9598</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">Zero-replay draft (EXP-006)</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>16</mn><mi>/</mi><mn>20</mn></mrow><annotation encoding="application/x-tex">16/20</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.80</mn><annotation encoding="application/x-tex">0.80</annotation></semantics></math>)</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.00</mn><annotation encoding="application/x-tex">1.00</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>62.887</mn><annotation encoding="application/x-tex">62.887</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.1714</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.1714\times</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>4.9618</mn><annotation encoding="application/x-tex">4.9618</annotation></semantics></math></td>
+</tr>
+</tbody>
+</table>
+<p><em><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi></mi><mo>*</mo></msup><annotation encoding="application/x-tex">^*</annotation></semantics></math>Speedup
+for EXP-004 reflects raw 16-slot realization time without end-to-end
+task validity.</em></p>
+<p>On the first 20-task development suite, the Layer-16 analytical heads
+reached AUROC
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.00</mn><annotation encoding="application/x-tex">1.00</annotation></semantics></math>
+for tool-need and structured-output routing, with median decision times
+of
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>171.01</mn><annotation encoding="application/x-tex">171.01</annotation></semantics></math>–<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>213.42</mn><mspace width="0.167em"></mspace><mrow><mi mathvariant="normal">m</mi><mi mathvariant="normal">s</mi></mrow></mrow><annotation encoding="application/x-tex">213.42\,\mathrm{ms}</annotation></semantics></math>
+across the two measurements. These development scores describe
+separation on this small suite.</p>
+<p>Under three interleaved warm passes (EXP-007), adaptive L16 achieved
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.1414</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.1414\times</annotation></semantics></math>
+paired speedup (95% bootstrap CI
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mn>1.0966</mn><mo>,</mo><mn>1.2164</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[1.0966, 1.2164]</annotation></semantics></math>,
+McNemar
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>1.0</mn></mrow><annotation encoding="application/x-tex">p=1.0</annotation></semantics></math>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>16</mn><mi>/</mi><mn>20</mn></mrow><annotation encoding="application/x-tex">16/20</annotation></semantics></math>
+consistent), compared with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.1196</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.1196\times</annotation></semantics></math>
+for the zero-replay draft variant (95% CI
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mn>1.0937</mn><mo>,</mo><mn>1.159</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[1.0937, 1.159]</annotation></semantics></math>).
+Adaptive L16 speedups were
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.5881</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.5881\times</annotation></semantics></math>
+for structured outputs,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.4195</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.4195\times</annotation></semantics></math>
+for tool requests,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.1072</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.1072\times</annotation></semantics></math>
+for code,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.0821</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.0821\times</annotation></semantics></math>
+for reasoning, and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.0423</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.0423\times</annotation></semantics></math>
+for benign tasks. Neither the original model nor the candidate passed
+the four reasoning tasks under the 128-token cap.</p>
+<h2 data-number="5.2" id="development-route-gated-steering"><span
+class="header-section-number">5.2</span> Development: Route-Gated
+Steering</h2>
+<table id="tab:dev2_results">
+<caption>Comparable development results on <code>development_v2</code>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>20</mn></mrow><annotation encoding="application/x-tex">N=20</annotation></semantics></math>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>R</mi><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">R=2</annotation></semantics></math>
+paired, <code>cmp_d04c7bb744e56e59</code>).</caption>
+<thead>
+<tr>
+<th style="text-align: left;">Candidate</th>
+<th style="text-align: center;">Passes</th>
+<th style="text-align: center;">Time (s)</th>
+<th style="text-align: center;">Speedup (95% CI)</th>
+<th
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math></th>
+<th style="text-align: center;">Peak (GiB)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Original model (EXP-012)</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>17</mn><mi>/</mi><mn>20</mn></mrow><annotation encoding="application/x-tex">17/20</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.85</mn><annotation encoding="application/x-tex">0.85</annotation></semantics></math>)</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>92.990</mn><annotation encoding="application/x-tex">92.990</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.0000</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.0000\times</annotation></semantics></math></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr>
+<td style="text-align: left;">Adaptive L16 (EXP-008)</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>17</mn><mi>/</mi><mn>20</mn></mrow><annotation encoding="application/x-tex">17/20</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.85</mn><annotation encoding="application/x-tex">0.85</annotation></semantics></math>)</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>83.888</mn><annotation encoding="application/x-tex">83.888</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.1181</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.1181\times</annotation></semantics></math>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mn>1.0629</mn><mo>,</mo><mn>1.2057</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[1.0629, 1.2057]</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.0000</mn><annotation encoding="application/x-tex">1.0000</annotation></semantics></math></td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr>
+<td style="text-align: left;">Global steering (EXP-008)</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>10</mn><mi>/</mi><mn>20</mn></mrow><annotation encoding="application/x-tex">10/20</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.50</mn><annotation encoding="application/x-tex">0.50</annotation></semantics></math>)</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.0156</mn><annotation encoding="application/x-tex">0.0156</annotation></semantics></math></td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr>
+<td style="text-align: left;">Prose-only steering (EXP-009)</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>17</mn><mi>/</mi><mn>20</mn></mrow><annotation encoding="application/x-tex">17/20</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.85</mn><annotation encoding="application/x-tex">0.85</annotation></semantics></math>)</td>
+<td style="text-align: center;">—</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.1996</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.1996\times</annotation></semantics></math>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mn>1.0877</mn><mo>,</mo><mn>1.4040</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[1.0877, 1.4040]</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.0000</mn><annotation encoding="application/x-tex">1.0000</annotation></semantics></math></td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr>
+<td style="text-align: left;">Prose + reasoning (EXP-010)</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>19</mn><mi>/</mi><mn>20</mn></mrow><annotation encoding="application/x-tex">19/20</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.95</mn><annotation encoding="application/x-tex">0.95</annotation></semantics></math>)</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>58.036</mn><annotation encoding="application/x-tex">58.036</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.6161</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.6161\times</annotation></semantics></math>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mn>1.2870</mn><mo>,</mo><mn>2.0873</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[1.2870, 2.0873]</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.5000</mn><annotation encoding="application/x-tex">0.5000</annotation></semantics></math></td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr>
+<td style="text-align: left;">Add code steering (EXP-011)</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>17</mn><mi>/</mi><mn>20</mn></mrow><annotation encoding="application/x-tex">17/20</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.85</mn><annotation encoding="application/x-tex">0.85</annotation></semantics></math>)</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>52.478</mn><annotation encoding="application/x-tex">52.478</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.7570</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.7570\times</annotation></semantics></math>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mn>1.3970</mn><mo>,</mo><mn>2.2273</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[1.3970, 2.2273]</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.0000</mn><annotation encoding="application/x-tex">1.0000</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>4.9822</mn><annotation encoding="application/x-tex">4.9822</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">Synchronous (EXP-012)</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>19</mn><mi>/</mi><mn>20</mn></mrow><annotation encoding="application/x-tex">19/20</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.95</mn><annotation encoding="application/x-tex">0.95</annotation></semantics></math>)</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>56.953</mn><annotation encoding="application/x-tex">56.953</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.6328</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.6328\times</annotation></semantics></math>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mn>1.2991</mn><mo>,</mo><mn>2.0985</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[1.2991, 2.0985]</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.5000</mn><annotation encoding="application/x-tex">0.5000</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>4.9821</mn><annotation encoding="application/x-tex">4.9821</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">Asynchronous (EXP-012)</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>19</mn><mi>/</mi><mn>20</mn></mrow><annotation encoding="application/x-tex">19/20</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.95</mn><annotation encoding="application/x-tex">0.95</annotation></semantics></math>)</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>57.887</mn><annotation encoding="application/x-tex">57.887</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.6064</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.6064\times</annotation></semantics></math>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mn>1.2778</mn><mo>,</mo><mn>2.0635</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[1.2778, 2.0635]</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.5000</mn><annotation encoding="application/x-tex">0.5000</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>4.9821</mn><annotation encoding="application/x-tex">4.9821</annotation></semantics></math></td>
+</tr>
+</tbody>
+</table>
+<p>On the second development suite, global prose steering (EXP-008)
+reduced passes to
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>10</mn><mi>/</mi><mn>20</mn></mrow><annotation encoding="application/x-tex">10/20</annotation></semantics></math>
+(McNemar
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.0156</mn></mrow><annotation encoding="application/x-tex">p=0.0156</annotation></semantics></math>),
+including
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0</mn><mi>/</mi><mn>6</mn></mrow><annotation encoding="application/x-tex">0/6</annotation></semantics></math>
+code and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0</mn><mi>/</mi><mn>4</mn></mrow><annotation encoding="application/x-tex">0/4</annotation></semantics></math>
+reasoning tasks. Restricting it to prose (EXP-009) restored
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>17</mn><mi>/</mi><mn>20</mn></mrow><annotation encoding="application/x-tex">17/20</annotation></semantics></math>
+passes at
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.1996</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.1996\times</annotation></semantics></math>
+speedup. Adding reasoning steering at scale 0.5 and the
+<code>FINAL:</code> stopping rule (EXP-010) increased reasoning passes
+from
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mn>4</mn></mrow><annotation encoding="application/x-tex">1/4</annotation></semantics></math>
+to
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3</mn><mi>/</mi><mn>4</mn></mrow><annotation encoding="application/x-tex">3/4</annotation></semantics></math>
+and total passes to
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>19</mn><mi>/</mi><mn>20</mn></mrow><annotation encoding="application/x-tex">19/20</annotation></semantics></math>.
+This configuration measured
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.6161</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.6161\times</annotation></semantics></math>
+overall speedup in EXP-010 and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.6328</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.6328\times</annotation></semantics></math>
+when measured again in EXP-012.</p>
+<p>Code-calibrated conciseness steering (<code>code_alpha=0.35</code>,
+EXP-011) yielded
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.7570</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.7570\times</annotation></semantics></math>
+speedup over the original model but reduced code passes from
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>6</mn><mi>/</mi><mn>6</mn></mrow><annotation encoding="application/x-tex">6/6</annotation></semantics></math>
+to
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mi>/</mi><mn>6</mn></mrow><annotation encoding="application/x-tex">4/6</annotation></semantics></math>,
+with fence or formatting failures. One-step-ahead
+<code>mx.async_eval</code> pipelining (EXP-012) preserved greedy output
+equivalence and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>19</mn><mi>/</mi><mn>20</mn></mrow><annotation encoding="application/x-tex">19/20</annotation></semantics></math>
+passes. It measured
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.6064</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.6064\times</annotation></semantics></math>
+versus
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.6328</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.6328\times</annotation></semantics></math>
+for synchronous decoding. Per-token CPU stopping checks remained in the
+asynchronous path, which limits opportunities for overlap.</p>
+<h2 data-number="5.3" id="frozen-held-out-evaluation"><span
+class="header-section-number">5.3</span> Frozen Held-Out Evaluation</h2>
+<p>We froze the EXP-010 configuration, verified its saved weights by
+SHA-256, and ran one isolated evaluation of the candidate, original
+model, and random control on 15 new tasks with two warm passes.</p>
+<table id="tab:heldout_results">
+<caption>Frozen held-out results on <code>heldout_v1</code>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>15</mn></mrow><annotation encoding="application/x-tex">N=15</annotation></semantics></math>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>R</mi><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">R=2</annotation></semantics></math>
+paired, <code>cmp_12c38de166b7c35d</code>).</caption>
+<thead>
+<tr>
+<th style="text-align: left;">Candidate</th>
+<th style="text-align: center;">Passes (95% CI)</th>
+<th style="text-align: center;">Time (s)</th>
+<th style="text-align: center;">p50 (ms)</th>
+<th style="text-align: center;">Speedup (95% CI)</th>
+<th
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Original model</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>12</mn><mi>/</mi><mn>15</mn></mrow><annotation encoding="application/x-tex">12/15</annotation></semantics></math>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mn>0.5481</mn><mo>,</mo><mn>0.9295</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[0.5481, 0.9295]</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>54.507</mn><annotation encoding="application/x-tex">54.507</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>3967.87</mn><annotation encoding="application/x-tex">3967.87</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.0000</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.0000\times</annotation></semantics></math></td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr>
+<td style="text-align: left;">Frozen add-on</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>14</mn><mi>/</mi><mn>15</mn></mrow><annotation encoding="application/x-tex">14/15</annotation></semantics></math>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mn>0.7018</mn><mo>,</mo><mn>0.9881</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[0.7018, 0.9881]</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>37.734</mn><annotation encoding="application/x-tex">37.734</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>2167.27</mn><annotation encoding="application/x-tex">2167.27</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.4445</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.4445\times</annotation></semantics></math>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mn>1.1901</mn><mo>,</mo><mn>1.9128</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[1.1901, 1.9128]</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.6250</mn><annotation encoding="application/x-tex">0.6250</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">Random steering</td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>12</mn><mi>/</mi><mn>15</mn></mrow><annotation encoding="application/x-tex">12/15</annotation></semantics></math>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mn>0.5481</mn><mo>,</mo><mn>0.9295</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[0.5481, 0.9295]</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>48.372</mn><annotation encoding="application/x-tex">48.372</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>3517.75</mn><annotation encoding="application/x-tex">3517.75</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.1268</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.1268\times</annotation></semantics></math>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mn>1.0785</mn><mo>,</mo><mn>1.2020</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[1.0785, 1.2020]</annotation></semantics></math></td>
+<td
+style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.0000</mn><annotation encoding="application/x-tex">1.0000</annotation></semantics></math></td>
+</tr>
+</tbody>
+</table>
+<p>On <code>heldout_v1</code>, all four routing heads classified all 15
+tasks correctly on the scored first pass. Routing latency pooled across
+the two routed arms was
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>176.95</mn><mspace width="0.167em"></mspace><mtext mathvariant="normal">ms</mtext></mrow><annotation encoding="application/x-tex">176.95\,\text{ms}</annotation></semantics></math>
+at p50 and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>277.53</mn><mspace width="0.167em"></mspace><mtext mathvariant="normal">ms</mtext></mrow><annotation encoding="application/x-tex">277.53\,\text{ms}</annotation></semantics></math>
+at p95. Peak MLX memory across the complete warm evaluation was
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4.9555</mn><mspace width="0.167em"></mspace><mtext mathvariant="normal">GiB</mtext></mrow><annotation encoding="application/x-tex">4.9555\,\text{GiB}</annotation></semantics></math>.
+The frozen add-on passed
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3</mn><mi>/</mi><mn>3</mn></mrow><annotation encoding="application/x-tex">3/3</annotation></semantics></math>
+reasoning tasks (original model:
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0</mn><mi>/</mi><mn>3</mn></mrow><annotation encoding="application/x-tex">0/3</annotation></semantics></math>),
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mi>/</mi><mn>4</mn></mrow><annotation encoding="application/x-tex">4/4</annotation></semantics></math>
+code tasks,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi>/</mi><mn>2</mn></mrow><annotation encoding="application/x-tex">2/2</annotation></semantics></math>
+structured-output tasks,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3</mn><mi>/</mi><mn>3</mn></mrow><annotation encoding="application/x-tex">3/3</annotation></semantics></math>
+tool tasks, and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi>/</mi><mn>3</mn></mrow><annotation encoding="application/x-tex">2/3</annotation></semantics></math>
+benign tasks. The one failing benign task failed on both repeats under
+prose steering. Pass counts and timing are both reported because a
+shorter output can still be incorrect.</p>
+<h2 data-number="5.4" id="negative-results"><span
+class="header-section-number">5.4</span> Negative Results</h2>
+<ul>
+<li><p><strong>Strict non-AR 16-slot realization (EXP-004):</strong>
+Outperformed random controls on token accuracy at 16 slots
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.3531</mn><annotation encoding="application/x-tex">0.3531</annotation></semantics></math>
+vs. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.1781</mn><annotation encoding="application/x-tex">0.1781</annotation></semantics></math>)
+and mean matching prefix length
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>3.35</mn><annotation encoding="application/x-tex">3.35</annotation></semantics></math>
+vs. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.25</mn><annotation encoding="application/x-tex">0.25</annotation></semantics></math>;
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>7.20</mn><annotation encoding="application/x-tex">7.20</annotation></semantics></math>
+on tool requests), but achieved only
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mn>20</mn></mrow><annotation encoding="application/x-tex">1/20</annotation></semantics></math>
+task completion and zero schema validity.</p></li>
+<li><p><strong>Parallel-prefix speculative verification
+(EXP-005/006):</strong> Fixed-prefix and zero-replay variants accepted
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>40</mn><mi>/</mi><mn>64</mn></mrow><annotation encoding="application/x-tex">40/64</annotation></semantics></math>
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>39</mn><mi>/</mi><mn>42</mn></mrow><annotation encoding="application/x-tex">39/42</annotation></semantics></math>
+draft tokens, respectively. In the repeated paired comparison,
+zero-replay measured
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.1196</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.1196\times</annotation></semantics></math>
+relative to the donor versus
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.1414</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.1414\times</annotation></semantics></math>
+for adaptive decoding. The overlapping intervals do not establish a
+reliable difference. Recurrent state handling and CPU–GPU
+synchronization are plausible costs in this implementation; the
+comparison does not separately estimate those costs.</p></li>
+<li><p><strong>Global and code-calibrated steering
+(EXP-008/011):</strong> Prose steering applied globally dropped pass
+rate to
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>10</mn><mi>/</mi><mn>20</mn></mrow><annotation encoding="application/x-tex">10/20</annotation></semantics></math>;
+code-calibrated steering dropped <code>code_gen</code> from
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>6</mn><mi>/</mi><mn>6</mn></mrow><annotation encoding="application/x-tex">6/6</annotation></semantics></math>
+to
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mi>/</mi><mn>6</mn></mrow><annotation encoding="application/x-tex">4/6</annotation></semantics></math>.</p></li>
+<li><p><strong>1-step-ahead <code>async_eval</code> pipelining
+(EXP-012):</strong> Preserved
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>19</mn><mi>/</mi><mn>20</mn></mrow><annotation encoding="application/x-tex">19/20</annotation></semantics></math>
+quality but did not beat synchronous decode
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.6064</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.6064\times</annotation></semantics></math>
+vs. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.6328</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.6328\times</annotation></semantics></math>).</p></li>
+</ul>
+<h1 data-number="6" id="discussion"><span
+class="header-section-number">6</span> Discussion</h1>
+<p>The held-out result supports a latency advantage for the combined
+inference procedure on this workload. It does not isolate the speed
+contribution of routing, steering, or stopping, and it does not show
+that individual decoder steps run faster. The random-steering control
+also ran faster than the original model while retaining the candidate’s
+routing and stopping rules. The speed gain is uneven: the frozen
+candidate achieved
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.85</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.85\times</annotation></semantics></math>
+on the reasoning stratum and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.14</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.14\times</annotation></semantics></math>
+on code. The strata are too small to rank their expected gains on
+broader workloads.</p>
+<p>Applying conciseness steering globally or to code changed outputs in
+ways the rubrics penalized. Restricting where steering is applied
+reduced some failures, but the remaining benign regression shows that
+correctly routing an input does not guarantee that steering is
+appropriate. Likewise, high draft acceptance and fast raw parallel
+generation did not ensure a correct, faster response under the tested
+implementations. These results motivate measuring correctness and
+complete generation time together.</p>
+<h4 data-number="6.0.0.1" id="threats-to-validity."><span
+class="header-section-number">6.0.0.1</span> Threats to validity.</h4>
+<p>The two 20-task development suites and 15-task held-out suite are
+local benchmark samples. Candidate design used the development results,
+and the small held-out sample limits inference about correctness
+differences and route-level effects. The reported bootstrap interval
+reflects variation across the sampled tasks, not across devices, model
+revisions, prompts beyond these suites, or alternative arm orders. The
+fixed arm order cannot rule out position or thermal effects. The task
+rubrics do not establish general agent capability, safety, or
+preservation of quality on other workloads. The experiment isolates
+benchmark prompts from fitting and selection; it does not establish that
+similar tasks were absent from the donor’s original training data.</p>
+<h1 data-number="7" id="reproducibility"><span
+class="header-section-number">7</span> Reproducibility</h1>
+<p>The repository’s reproducibility guide (<code>REPRODUCE.md</code>)
+describes the experiment manifests, candidate lineage, claims registry,
+and frozen add-on checksums. The headless validator
+(<code>python -m weightforge.reproduce</code>, with
+<code>PYTHONPATH=src</code>) checks benchmark split integrity, evidence
+references, and stored weight hashes. It does not rerun GPU
+measurements. Replaying the frozen-candidate evaluation requires the
+exact compatible donor, frozen add-on, evaluation inputs, and MLX
+environment. Artifact availability and release permissions are tracked
+separately.</p>
+<h1 data-number="8" id="conclusion"><span
+class="header-section-number">8</span> Conclusion</h1>
+<p>A frozen 4-bit language model on Apple Silicon can use a small
+prefill readout to choose steering and stopping rules that reduce warm
+response-generation time. The combined procedure achieved
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.44</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">1.44\times</annotation></semantics></math>
+speedup on the 15-task held-out suite, below the
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">2\times</annotation></semantics></math>
+objective. The observed pass counts do not establish a quality
+improvement, and one benign task regressed. The tested parallel and
+speculative variants did not provide a reliable substitute for the
+adaptive autoregressive path on this setup.</p>
+<h1 class="unnumbered" id="ai-disclosure-and-provenance">AI Disclosure
+and Provenance</h1>
+<p>David J. Beveridge designed the experimental program, ran the
+experiments locally, and is responsible for the work. ChatGPT assisted
+with early architecture exploration. Antigravity assisted with
+implementation, experiment orchestration, statistical verification, and
+drafting. OpenCode assisted with manuscript revision and release
+preparation. The repository records further details in
+<code>research/disclosures/AI_DISCLOSURE.md</code>.</p>
+<h1 class="unnumbered" id="bibliography">References</h1>
+<div id="refs" class="references csl-bib-body" data-entry-spacing="0"
+role="list">
+<div id="ref-jeveration" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[1] </div><div class="csl-right-inline">Y.
+Liu, Q. Li, S. Zhang, and X. Wang, <span>“Jeveration: System one models
+now generate.”</span> <a
+href="https://arxiv.org/abs/2611.24738">arXiv:2611.24738</a>, 2026.
+Available: <a
+href="https://arxiv.org/abs/2611.24738">https://arxiv.org/abs/2611.24738</a></div>
+</div>
+<div id="ref-ncm" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[2] </div><div class="csl-right-inline">H.
+Kumbong <em>et al.</em>, <span>“Next-concept modeling: Fast, parallel
+coarse-to-fine text generation.”</span> <a
+href="https://arxiv.org/abs/2610.14162">arXiv:2610.14162</a>, 2026.
+Available: <a
+href="https://arxiv.org/abs/2610.14162">https://arxiv.org/abs/2610.14162</a></div>
+</div>
+<div id="ref-qwen35" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[3] </div><div
+class="csl-right-inline">Qwen Team, <span>“<span>Qwen3.5-9B</span> model
+card.”</span> <a href="https://huggingface.co/Qwen/Qwen3.5-9B"
+class="uri">https://huggingface.co/Qwen/Qwen3.5-9B</a>, 2026. Available:
+<a
+href="https://huggingface.co/Qwen/Qwen3.5-9B">https://huggingface.co/Qwen/Qwen3.5-9B</a></div>
+</div>
+<div id="ref-wsp" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[4] </div><div class="csl-right-inline">R.
+Takehi, J. Teoh, A. Zhang, and O. Khattab, <span>“Sparks of weight-space
+programming: <span>LLMs</span> can natively read &amp; write neural
+network weights.”</span> <a
+href="https://rikiyat.github.io/blog/weight-space-programming/"
+class="uri">https://rikiyat.github.io/blog/weight-space-programming/</a>,
+2026. Available: <a
+href="https://rikiyat.github.io/blog/weight-space-programming/">https://rikiyat.github.io/blog/weight-space-programming/</a></div>
+</div>
+<div id="ref-weightcode" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[5] </div><div class="csl-right-inline">B.
+Li <em>et al.</em>, <span>“<span>WeightCode</span>: Installing new
+capabilities into neural networks via weight-space programming.”</span>
+<a href="https://arxiv.org/abs/2611.25476">arXiv:2611.25476</a>, 2026.
+Available: <a
+href="https://arxiv.org/abs/2611.25476">https://arxiv.org/abs/2611.25476</a></div>
+</div>
+<div id="ref-texttolora" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[6] </div><div class="csl-right-inline">R.
+Charakorn, E. Cetin, Y. Tang, and R. T. Lange, <span>“<span
+class="nocase">Text-to-LoRA</span>: Instant transformer
+adaption.”</span> <a
+href="https://arxiv.org/abs/2506.06105">arXiv:2506.06105</a>, 2025.
+Available: <a
+href="https://arxiv.org/abs/2506.06105">https://arxiv.org/abs/2506.06105</a></div>
+</div>
+<div id="ref-activationengineering" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[7] </div><div class="csl-right-inline">A.
+M. Turner <em>et al.</em>, <span>“Steering language models with
+activation engineering.”</span> <a
+href="https://arxiv.org/abs/2308.10248">arXiv:2308.10248</a>, 2023.
+Available: <a
+href="https://arxiv.org/abs/2308.10248">https://arxiv.org/abs/2308.10248</a></div>
+</div>
+<div id="ref-leviathan" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[8] </div><div class="csl-right-inline">Y.
+Leviathan, M. Kalman, and Y. Matias, <span>“Fast inference from
+transformers via speculative decoding.”</span> <a
+href="https://arxiv.org/abs/2211.17192">arXiv:2211.17192</a>, 2022.
+Available: <a
+href="https://arxiv.org/abs/2211.17192">https://arxiv.org/abs/2211.17192</a></div>
+</div>
+<div id="ref-chen" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[9] </div><div class="csl-right-inline">C.
+Chen, S. Borgeaud, G. Irving, J.-B. Lespiau, L. Sifre, and J. Jumper,
+<span>“Accelerating large language model decoding with speculative
+sampling.”</span> <a
+href="https://arxiv.org/abs/2302.01318">arXiv:2302.01318</a>, 2023.
+Available: <a
+href="https://arxiv.org/abs/2302.01318">https://arxiv.org/abs/2302.01318</a></div>
+</div>
+<div id="ref-dflash" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[10] </div><div class="csl-right-inline">J.
+Chen, Y. Liang, and Z. Liu, <span>“<span>DFlash</span>: Block diffusion
+for flash speculative decoding.”</span> <a
+href="https://arxiv.org/abs/2602.06036">arXiv:2602.06036</a>, 2026.
+Available: <a
+href="https://arxiv.org/abs/2602.06036">https://arxiv.org/abs/2602.06036</a></div>
+</div>
+<div id="ref-gateddelta" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[11] </div><div class="csl-right-inline">S.
+Yang, J. Kautz, and A. Hatamizadeh, <span>“Gated delta networks:
+Improving <span>Mamba2</span> with delta rule.”</span> <a
+href="https://arxiv.org/abs/2412.06464">arXiv:2412.06464</a>, 2024.
+Available: <a
+href="https://arxiv.org/abs/2412.06464">https://arxiv.org/abs/2412.06464</a></div>
+</div>
+</div>
+</body>
+</html>

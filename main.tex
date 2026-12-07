@@ -1,0 +1,173 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage[pdfusetitle]{hyperref}
+
+\title{WeightForge: Prefill Routing and Route-Gated Steering for Local Language Model Inference}
+\author{David J.\ Beveridge}
+\date{December 5, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Can language models produce outputs of comparable quality with fewer sequential generation steps? We investigate two pieces of this question: predicting output slots in parallel from a frozen model's representations, and using a fast intermediate readout to adapt a sequential decoder. Our testbed is 4-bit Qwen3.5-9B on an Apple M2 Max with MLX. The tested non-autoregressive slot decoder passes only 1 of 20 development tasks. The strongest candidate retains autoregressive decoding and combines analytical routing heads, route-specific activation steering, and deterministic stopping. Frozen before evaluation, it achieves a $1.44\times$ warm generation speedup on 15 held-out tasks (95\% paired bootstrap interval: $1.19$--$1.91\times$), short of the $2\times$ target. It passes 14 tasks versus 12 for the original model, with one benign regression (exact McNemar $p=0.625$). Speculative verification yields no consistent speed advantage over adaptive decoding, and code steering degrades formatting. These results distinguish gains from adapting an autoregressive decoder from the unresolved question of whether single-pass or coarse-to-fine generation can preserve output quality.
+\end{abstract}
+
+\section{Introduction}
+Autoregressive language models produce responses one token at a time. This lets every token depend on the preceding output, but it also ties the length of the response to the number of sequential decoding steps. The question driving WeightForge is whether a model can produce outputs of comparable quality with fewer sequential steps and lower elapsed generation time. Tool requests, JSON objects, short programs, and numerical answers offer an initial test: their outputs have observable success criteria, and predicting a plausible prefix is insufficient to pass.
+
+Two approaches motivate this work. A \emph{System 1}-like generator would predict multiple output positions in one pass after encoding the prompt, extending fast parallel prediction from decisions to generation in the spirit of Jeveration \cite{jeveration}. A hybrid could use a fast readout to select or propose a coarse representation, then realize the output in a small number of stages. Next-Concept Modeling (NCM) motivates this second approach by predicting codes in parallel within each level of a learned hierarchy \cite{ncm}. The crucial test for both approaches is whether jointly valid outputs survive the reduction in sequential computation.
+
+This paper tests two narrower questions on a frozen 4-bit Qwen3.5-9B decoder \cite{qwen35}. First, can analytical readouts realize complete tasks through parallel token slots, with one pass or a small number of refinement passes? Second, if sequential decoding is still needed, can a fast intermediate readout steer it and stop it sooner at comparable task quality? We compare the tested variants against the original checkpoint under matched prompts, token budgets, and scoring rules. The strongest candidate uses the readout for routing and retains autoregressive decoding. The parallel-slot experiment does not implement a learned NCM hierarchy or a full System 1--NCM hybrid. Apple Silicon is the testbed for measuring these tradeoffs, not the motivation for the architectures.
+
+\section{Related Work}
+\paragraph{Weight-space programming and steering.}
+Weight-Space Programming and WeightCode use executable programs to read or modify neural weights \cite{wsp,weightcode}. Text-to-LoRA instead trains a hypernetwork to generate task-specific adapters \cite{texttolora}. Here the programs fit small analytical readouts and steering vectors from calibration examples. The base checkpoint stays frozen, and the route-dependent interventions are applied to activations at inference time, following the broader approach of activation engineering \cite{activationengineering}.
+
+\paragraph{Parallel prediction and speculative decoding.}
+Next-Concept Modeling predicts discrete text codes in parallel within each level of a learned hierarchy \cite{ncm}. Jeveration uses shared stochastic state and discrete image codes to coordinate image generation from a frozen vision-language model \cite{jeveration}. They motivate our exploratory parallel-slot test, which does not implement their learned hierarchical or image-code generators. Speculative decoding retains autoregressive verification of drafted tokens \cite{leviathan,chen}. DFlash uses block diffusion for drafting in this framework \cite{dflash}; we did not benchmark DFlash itself. Our target uses Gated Delta Networks \cite{gateddelta} in 24 of its 32 text layers. Recurrent state makes cache handling relevant to speculative verification and prevents a simple change to a full-attention mask from making the hybrid decoder bidirectional.
+
+\section{Method}
+\subsection{Prefill Readout and Weight Programs}
+Given normalized prefill hidden states $X \in \mathbb{R}^{N_{\text{cal}} \times D}$ ($D=4096$) extracted at layer $L \in \{8, 16, 32\}$ on \texttt{calibration\_v1} ($N_{\text{cal}}=12$) or \texttt{calibration\_v2} ($N_{\text{cal}}=16$), we compile analytical ridge-regression heads (\texttt{direct\_ridge}, $\lambda=1.0$, class-balanced), rank-1 SVD + 25\% magnitude-pruned weight programs (\texttt{program\_svd}, \texttt{program\_combined}), and Frobenius-norm-matched random controls. Binary decision thresholds are calibrated on the calibration split by maximizing balanced accuracy. In v2 (\texttt{EXP-008}--\texttt{EXP-013}), four System~1 heads run concurrently at $L=16$: \texttt{needs\_tool}, \texttt{needs\_structured}, \texttt{is\_code}, and \texttt{is\_reasoning}.
+
+\subsection{Split Prefill, Route-Gated Steering, and Early Stopping}
+After the first 16 layers, the runner evaluates the routing heads using the normalized final-prompt-token state, then continues the remaining layers using the same hybrid \texttt{ArraysCache}/\texttt{KVCache}. At each steering depth, the runner uses the leading right singular vector of the calibration matrix of concise-minus-verbose activation differences, oriented toward the mean contrast and scaled by the mean projected contrast. A calibrated route coefficient multiplies this vector before it is added to the residual stream at depths 16, 20, and 24. The frozen candidate follows these decoding rules:
+\begin{itemize}
+\item \texttt{needs\_structured}: unsteered; stops as soon as a balanced top-level JSON object is complete, with deterministic brace-closure fallback.
+\item \texttt{is\_code}: unsteered; stops when a Python code fence parses cleanly under \texttt{ast.parse}.
+\item \texttt{is\_reasoning}: applies reasoning-calibrated conciseness steering (\texttt{reason\_alpha=0.5} at layers $[16, 20, 24]$) and stops once \texttt{FINAL: <number>} is emitted.
+\item General/prose (\texttt{benign\_boundary}): applies prose conciseness steering (\texttt{alpha=0.75} at layers $[16, 20, 24]$).
+\end{itemize}
+
+\subsection{Exploratory Parallel Slot Realization}
+For strict non-AR realization (\texttt{wf-parallel-k16-v1}), we compile $K=16$ parallel token slots via dual ridge factorization $B \in \mathbb{R}^{K \times D \times N_{\text{cal}}}$ and $A \in \mathbb{R}^{N_{\text{cal}} \times D}$ ($3.3\,\text{MB}$ total) plus a shared latent projection ($d_z=64$), projecting slot states through the frozen donor \texttt{lm\_head} for $1$, $2$, or $4$ refinement passes.
+
+\section{Experimental Setup}
+\paragraph{Model, controls, and splits.}
+Runs use \texttt{Qwen3.5-9B-4bit} on Apple M2 Max ($32\,\text{GiB}$), MLX $0.32.0$, \texttt{mlx-lm} $0.31.3$, and greedy decoding with thinking disabled. Each arm uses the same checkpoint, chat template, prompt, per-task token budget, and scoring code. The original model uses standard autoregressive streaming. The held-out random control retains the candidate's routing heads and stopping rules and substitutes norm-matched random steering directions. Calibration tasks are separate from the following three disjoint evaluation suites:
+\begin{enumerate}
+\item \texttt{development\_v1} ($N=20$, \texttt{cmp\_293d4d9de45995db}): initial baseline, System~1 L16, non-AR, and speculative ablations (EXP-001--EXP-007).
+\item \texttt{development\_v2} ($N=20$, \texttt{cmp\_d04c7bb744e56e59}): broadened coding, reasoning, structured, tool, and benign tasks with $R=2$ interleaved warm passes (EXP-008--EXP-012).
+\item \texttt{heldout\_v1} ($N=15$, \texttt{cmp\_12c38de166b7c35d}): strictly isolated until candidate freeze, evaluated once in EXP-013 using SHA-256 verified weights in \texttt{.work/candidates/exp010\_v2/}.
+\end{enumerate}
+
+\paragraph{Task correctness.}
+The tool rubric checks the tool name, required arguments, and expected argument substrings when specified; the structured-output rubric checks for a parseable JSON object with the required keys and values. The code rubric runs the extracted Python against task-specific unit tests with a five-second timeout. The numerical rubric checks the answer against the expected number within $10^{-4}$, using the last number if the \texttt{FINAL:} marker is absent. The benign-response rubric requires the expected keywords when specified, more than ten non-padding characters, and no matching refusal marker. These rubrics measure benchmark pass rate, not broad language ability or safety. In repeated runs a task counts as passed only if it passes every repetition.
+
+\paragraph{Timing and statistical analysis.}
+Warm response-generation latency covers prefill through the stopping condition, including the candidate's routing and stopping checks. Prompt formatting, model loading, warm-up, and post-generation scoring are outside the timed region. In paired runs, variants run consecutively on each task in a fixed arm order, with task order shuffled per pass. Let $m_{b,i}$ and $m_{c,i}$ be the median warm latencies across repetitions for the original model and candidate on task $i$. Reported paired speedup is $\sum_i m_{b,i}/\sum_i m_{c,i}$. The 95\% percentile interval resamples whole paired tasks with replacement (1,000 replicates, seed 0); repeated passes are not independent samples. Pass-rate intervals are Wilson intervals, and exact two-sided McNemar tests compare discordant pass/fail pairs. Routing latency is measured separately through completion of the prefill readout.
+
+\paragraph{Comparable runs.}
+Single-pass timings are labeled separately from repeated paired timings. In the development tables, each candidate's speedup refers to its contemporaneous original-model control; the displayed original-model row is a named reference run, not a common timing denominator across sessions. Direct comparisons are strongest within the same paired run. The exploratory slot decoder's raw realization time is not a matched end-to-end result.
+
+\section{Results}
+\subsection{Development: Prefill Routing and Parallel Decoding}
+
+\begin{table}[htbp]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Comparable development results on \texttt{development\_v1} ($N=20$, \texttt{cmp\_293d4d9de45995db}).}
+\label{tab:dev1_results}
+\begin{tabular}{lccccc}
+\toprule
+Candidate & Pass Rate & Schema Valid & Eval Time (s) & Speedup & Peak (GiB) \\
+\midrule
+Original model (EXP-001) & $16/20$ ($0.80$) & $1.00$ & $73.667$ & $1.00\times$ & $5.3211$ \\
+Adaptive L16 (EXP-003) & $16/20$ ($0.80$) & $1.00$ & $61.125$ & $1.2052\times$ & $4.9598$ \\
+Parallel slots (EXP-004) & $1/20$ ($0.05$) & $0.00$ & $1.957^*$ & $37.64\times^*$ & $5.1422$ \\
+Fixed-prefix draft (EXP-005) & $16/20$ ($0.80$) & $1.00$ & $64.211$ & $1.1473\times$ & $4.9598$ \\
+Zero-replay draft (EXP-006) & $16/20$ ($0.80$) & $1.00$ & $62.887$ & $1.1714\times$ & $4.9618$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\textit{$^*$Speedup for EXP-004 reflects raw 16-slot realization time without end-to-end task validity.}
+
+On the first 20-task development suite, the Layer-16 analytical heads reached AUROC $1.00$ for tool-need and structured-output routing, with median decision times of $171.01$--$213.42\,\mathrm{ms}$ across the two measurements. These development scores describe separation on this small suite.
+
+Under three interleaved warm passes (EXP-007), adaptive L16 achieved $1.1414\times$ paired speedup (95\% bootstrap CI $[1.0966, 1.2164]$, McNemar $p=1.0$, $16/20$ consistent), compared with $1.1196\times$ for the zero-replay draft variant (95\% CI $[1.0937, 1.159]$). Adaptive L16 speedups were $1.5881\times$ for structured outputs, $1.4195\times$ for tool requests, $1.1072\times$ for code, $1.0821\times$ for reasoning, and $1.0423\times$ for benign tasks. Neither the original model nor the candidate passed the four reasoning tasks under the 128-token cap.
+
+\subsection{Development: Route-Gated Steering}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Comparable development results on \texttt{development\_v2} ($N=20$, $R=2$ paired, \texttt{cmp\_d04c7bb744e56e59}).}
+\label{tab:dev2_results}
+\begin{tabular}{lccccc}
+\toprule
+Candidate & Passes & Time (s) & Speedup (95\% CI) & $p$ & Peak (GiB) \\
+\midrule
+Original model (EXP-012) & $17/20$ ($0.85$) & $92.990$ & $1.0000\times$ & --- & --- \\
+Adaptive L16 (EXP-008) & $17/20$ ($0.85$) & $83.888$ & $1.1181\times$ $[1.0629, 1.2057]$ & $1.0000$ & --- \\
+Global steering (EXP-008) & $10/20$ ($0.50$) & --- & --- & $0.0156$ & --- \\
+Prose-only steering (EXP-009) & $17/20$ ($0.85$) & --- & $1.1996\times$ $[1.0877, 1.4040]$ & $1.0000$ & --- \\
+Prose + reasoning (EXP-010) & $19/20$ ($0.95$) & $58.036$ & $1.6161\times$ $[1.2870, 2.0873]$ & $0.5000$ & --- \\
+Add code steering (EXP-011) & $17/20$ ($0.85$) & $52.478$ & $1.7570\times$ $[1.3970, 2.2273]$ & $1.0000$ & $4.9822$ \\
+Synchronous (EXP-012) & $19/20$ ($0.95$) & $56.953$ & $1.6328\times$ $[1.2991, 2.0985]$ & $0.5000$ & $4.9821$ \\
+Asynchronous (EXP-012) & $19/20$ ($0.95$) & $57.887$ & $1.6064\times$ $[1.2778, 2.0635]$ & $0.5000$ & $4.9821$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On the second development suite, global prose steering (EXP-008) reduced passes to $10/20$ (McNemar $p=0.0156$), including $0/6$ code and $0/4$ reasoning tasks. Restricting it to prose (EXP-009) restored $17/20$ passes at $1.1996\times$ speedup. Adding reasoning steering at scale 0.5 and the \texttt{FINAL:} stopping rule (EXP-010) increased reasoning passes from $1/4$ to $3/4$ and total passes to $19/20$. This configuration measured $1.6161\times$ overall speedup in EXP-010 and $1.6328\times$ when measured again in EXP-012.
+
+Code-calibrated conciseness steering (\texttt{code\_alpha=0.35}, EXP-011) yielded $1.7570\times$ speedup over the original model but reduced code passes from $6/6$ to $4/6$, with fence or formatting failures. One-step-ahead \texttt{mx.async\_eval} pipelining (EXP-012) preserved greedy output equivalence and $19/20$ passes. It measured $1.6064\times$ versus $1.6328\times$ for synchronous decoding. Per-token CPU stopping checks remained in the asynchronous path, which limits opportunities for overlap.
+
+\subsection{Frozen Held-Out Evaluation}
+We froze the EXP-010 configuration, verified its saved weights by SHA-256, and ran one isolated evaluation of the candidate, original model, and random control on 15 new tasks with two warm passes.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Frozen held-out results on \texttt{heldout\_v1} ($N=15$, $R=2$ paired, \texttt{cmp\_12c38de166b7c35d}).}
+\label{tab:heldout_results}
+\begin{tabular}{lccccc}
+\toprule
+Candidate & Passes (95\% CI) & Time (s) & p50 (ms) & Speedup (95\% CI) & $p$ \\
+\midrule
+Original model & $12/15$ $[0.5481, 0.9295]$ & $54.507$ & $3967.87$ & $1.0000\times$ & --- \\
+Frozen add-on & $14/15$ $[0.7018, 0.9881]$ & $37.734$ & $2167.27$ & $1.4445\times$ $[1.1901, 1.9128]$ & $0.6250$ \\
+Random steering & $12/15$ $[0.5481, 0.9295]$ & $48.372$ & $3517.75$ & $1.1268\times$ $[1.0785, 1.2020]$ & $1.0000$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On \texttt{heldout\_v1}, all four routing heads classified all 15 tasks correctly on the scored first pass. Routing latency pooled across the two routed arms was $176.95\,\text{ms}$ at p50 and $277.53\,\text{ms}$ at p95. Peak MLX memory across the complete warm evaluation was $4.9555\,\text{GiB}$. The frozen add-on passed $3/3$ reasoning tasks (original model: $0/3$), $4/4$ code tasks, $2/2$ structured-output tasks, $3/3$ tool tasks, and $2/3$ benign tasks. The one failing benign task failed on both repeats under prose steering. Pass counts and timing are both reported because a shorter output can still be incorrect.
+
+\subsection{Negative Results}
+\begin{itemize}
+\item \textbf{Strict non-AR 16-slot realization (EXP-004):} Outperformed random controls on token accuracy at 16 slots ($0.3531$ vs.\ $0.1781$) and mean matching prefix length ($3.35$ vs.\ $0.25$; $7.20$ on tool requests), but achieved only $1/20$ task completion and zero schema validity.
+\item \textbf{Parallel-prefix speculative verification (EXP-005/006):} Fixed-prefix and zero-replay variants accepted $40/64$ and $39/42$ draft tokens, respectively. In the repeated paired comparison, zero-replay measured $1.1196\times$ relative to the donor versus $1.1414\times$ for adaptive decoding. The overlapping intervals do not establish a reliable difference. Recurrent state handling and CPU--GPU synchronization are plausible costs in this implementation; the comparison does not separately estimate those costs.
+\item \textbf{Global and code-calibrated steering (EXP-008/011):} Prose steering applied globally dropped pass rate to $10/20$; code-calibrated steering dropped \texttt{code\_gen} from $6/6$ to $4/6$.
+\item \textbf{1-step-ahead \texttt{async\_eval} pipelining (EXP-012):} Preserved $19/20$ quality but did not beat synchronous decode ($1.6064\times$ vs.\ $1.6328\times$).
+\end{itemize}
+
+\section{Discussion}
+The held-out result supports a latency advantage for the combined inference procedure on this workload. It does not isolate the speed contribution of routing, steering, or stopping, and it does not show that individual decoder steps run faster. The random-steering control also ran faster than the original model while retaining the candidate's routing and stopping rules. The speed gain is uneven: the frozen candidate achieved $1.85\times$ on the reasoning stratum and $1.14\times$ on code. The strata are too small to rank their expected gains on broader workloads.
+
+Applying conciseness steering globally or to code changed outputs in ways the rubrics penalized. Restricting where steering is applied reduced some failures, but the remaining benign regression shows that correctly routing an input does not guarantee that steering is appropriate. Likewise, high draft acceptance and fast raw parallel generation did not ensure a correct, faster response under the tested implementations. These results motivate measuring correctness and complete generation time together.
+
+\paragraph{Threats to validity.}
+The two 20-task development suites and 15-task held-out suite are local benchmark samples. Candidate design used the development results, and the small held-out sample limits inference about correctness differences and route-level effects. The reported bootstrap interval reflects variation across the sampled tasks, not across devices, model revisions, prompts beyond these suites, or alternative arm orders. The fixed arm order cannot rule out position or thermal effects. The task rubrics do not establish general agent capability, safety, or preservation of quality on other workloads. The experiment isolates benchmark prompts from fitting and selection; it does not establish that similar tasks were absent from the donor's original training data.
+
+\section{Reproducibility}
+The repository's reproducibility guide (\texttt{REPRODUCE.md}) describes the experiment manifests, candidate lineage, claims registry, and frozen add-on checksums. The headless validator (\texttt{python -m weightforge.reproduce}, with \texttt{PYTHONPATH=src}) checks benchmark split integrity, evidence references, and stored weight hashes. It does not rerun GPU measurements. Replaying the frozen-candidate evaluation requires the exact compatible donor, frozen add-on, evaluation inputs, and MLX environment. Artifact availability and release permissions are tracked separately.
+
+\section{Conclusion}
+A frozen 4-bit language model on Apple Silicon can use a small prefill readout to choose steering and stopping rules that reduce warm response-generation time. The combined procedure achieved $1.44\times$ speedup on the 15-task held-out suite, below the $2\times$ objective. The observed pass counts do not establish a quality improvement, and one benign task regressed. The tested parallel and speculative variants did not provide a reliable substitute for the adaptive autoregressive path on this setup.
+
+\section*{AI Disclosure and Provenance}
+David J.\ Beveridge designed the experimental program, ran the experiments locally, and is responsible for the work. ChatGPT assisted with early architecture exploration. Antigravity assisted with implementation, experiment orchestration, statistical verification, and drafting. OpenCode assisted with manuscript revision and release preparation. The repository records further details in \texttt{research/disclosures/AI\_DISCLOSURE.md}.
+
+\bibliographystyle{unsrt}
+\bibliography{references}
+
+\end{document}

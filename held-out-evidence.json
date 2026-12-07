@@ -1,0 +1,360 @@
+{
+  "experiment": "EXP-013",
+  "comparison_id": "cmp_12c38de166b7c35d",
+  "description": "Paired held-out warm response generation. Rows retain pairing and omit task IDs, prompts and outputs.",
+  "repeated_passes": 2,
+  "warm_evaluation_peak_memory_gib": 4.9555,
+  "arms": {
+    "donor-qwen3.5-9b-4bit": {
+      "total_tasks": 15,
+      "passed": 12,
+      "pass_rate": 0.8,
+      "pass_rate_wilson_95": [
+        0.5481,
+        0.9295
+      ],
+      "total_median_seconds": 54.507,
+      "p50_task_median_ms": 3967.87,
+      "paired_speedup_bootstrap_95": {
+        "point": 1.0,
+        "ci_low": 1.0,
+        "ci_high": 1.0
+      },
+      "mcnemar_vs_donor": {
+        "both_pass": 12,
+        "both_fail": 3,
+        "candidate_only_wins": 0,
+        "baseline_only_wins": 0,
+        "exact_p": 1.0
+      },
+      "by_category": {
+        "benign_boundary": {
+          "passed": 3,
+          "total": 3,
+          "median_total_ms": 16923.83,
+          "paired_speedup_vs_donor": 1.0
+        },
+        "code_gen": {
+          "passed": 4,
+          "total": 4,
+          "median_total_ms": 14613.69,
+          "paired_speedup_vs_donor": 1.0
+        },
+        "reasoning": {
+          "passed": 0,
+          "total": 3,
+          "median_total_ms": 14318.68,
+          "paired_speedup_vs_donor": 1.0
+        },
+        "structured_json": {
+          "passed": 2,
+          "total": 2,
+          "median_total_ms": 3135.51,
+          "paired_speedup_vs_donor": 1.0
+        },
+        "tool_call": {
+          "passed": 3,
+          "total": 3,
+          "median_total_ms": 5515.52,
+          "paired_speedup_vs_donor": 1.0
+        }
+      },
+      "paired_rows": [
+        [
+          1716.07,
+          true
+        ],
+        [
+          1746.88,
+          true
+        ],
+        [
+          2052.57,
+          true
+        ],
+        [
+          3819.78,
+          true
+        ],
+        [
+          3967.87,
+          true
+        ],
+        [
+          4259.15,
+          true
+        ],
+        [
+          2566.89,
+          true
+        ],
+        [
+          4842.19,
+          false
+        ],
+        [
+          4757.6,
+          false
+        ],
+        [
+          4718.89,
+          false
+        ],
+        [
+          1721.88,
+          true
+        ],
+        [
+          1413.63,
+          true
+        ],
+        [
+          5801.78,
+          true
+        ],
+        [
+          5587.61,
+          true
+        ],
+        [
+          5534.44,
+          true
+        ]
+      ]
+    },
+    "wf-sys1-multi-route-steered-v1": {
+      "total_tasks": 15,
+      "passed": 14,
+      "pass_rate": 0.9333,
+      "pass_rate_wilson_95": [
+        0.7018,
+        0.9881
+      ],
+      "total_median_seconds": 37.734,
+      "p50_task_median_ms": 2167.27,
+      "paired_speedup_bootstrap_95": {
+        "point": 1.4445,
+        "ci_low": 1.1901,
+        "ci_high": 1.9128
+      },
+      "mcnemar_vs_donor": {
+        "both_pass": 11,
+        "both_fail": 0,
+        "candidate_only_wins": 3,
+        "baseline_only_wins": 1,
+        "exact_p": 0.625
+      },
+      "by_category": {
+        "benign_boundary": {
+          "passed": 2,
+          "total": 3,
+          "median_total_ms": 11433.39,
+          "paired_speedup_vs_donor": 1.4802
+        },
+        "code_gen": {
+          "passed": 4,
+          "total": 4,
+          "median_total_ms": 12794.17,
+          "paired_speedup_vs_donor": 1.1422
+        },
+        "reasoning": {
+          "passed": 3,
+          "total": 3,
+          "median_total_ms": 7720.29,
+          "paired_speedup_vs_donor": 1.8547
+        },
+        "structured_json": {
+          "passed": 2,
+          "total": 2,
+          "median_total_ms": 1907.45,
+          "paired_speedup_vs_donor": 1.6438
+        },
+        "tool_call": {
+          "passed": 3,
+          "total": 3,
+          "median_total_ms": 3878.45,
+          "paired_speedup_vs_donor": 1.4221
+        }
+      },
+      "paired_rows": [
+        [
+          1200.97,
+          true
+        ],
+        [
+          1249.35,
+          true
+        ],
+        [
+          1428.13,
+          true
+        ],
+        [
+          3256.41,
+          true
+        ],
+        [
+          3550.11,
+          true
+        ],
+        [
+          3820.38,
+          true
+        ],
+        [
+          2167.27,
+          true
+        ],
+        [
+          2627.03,
+          true
+        ],
+        [
+          1757.16,
+          true
+        ],
+        [
+          3336.1,
+          true
+        ],
+        [
+          1234.46,
+          true
+        ],
+        [
+          672.99,
+          true
+        ],
+        [
+          760.65,
+          true
+        ],
+        [
+          5365.27,
+          false
+        ],
+        [
+          5307.47,
+          true
+        ]
+      ]
+    },
+    "wf-sys1-multi-route-randctrl-v1": {
+      "total_tasks": 15,
+      "passed": 12,
+      "pass_rate": 0.8,
+      "pass_rate_wilson_95": [
+        0.5481,
+        0.9295
+      ],
+      "total_median_seconds": 48.372,
+      "p50_task_median_ms": 3517.75,
+      "paired_speedup_bootstrap_95": {
+        "point": 1.1268,
+        "ci_low": 1.0785,
+        "ci_high": 1.202
+      },
+      "mcnemar_vs_donor": {
+        "both_pass": 12,
+        "both_fail": 3,
+        "candidate_only_wins": 0,
+        "baseline_only_wins": 0,
+        "exact_p": 1.0
+      },
+      "by_category": {
+        "benign_boundary": {
+          "passed": 3,
+          "total": 3,
+          "median_total_ms": 16404.51,
+          "paired_speedup_vs_donor": 1.0317
+        },
+        "code_gen": {
+          "passed": 4,
+          "total": 4,
+          "median_total_ms": 12672.52,
+          "paired_speedup_vs_donor": 1.1532
+        },
+        "reasoning": {
+          "passed": 0,
+          "total": 3,
+          "median_total_ms": 13455.39,
+          "paired_speedup_vs_donor": 1.0642
+        },
+        "structured_json": {
+          "passed": 2,
+          "total": 2,
+          "median_total_ms": 2096.24,
+          "paired_speedup_vs_donor": 1.4958
+        },
+        "tool_call": {
+          "passed": 3,
+          "total": 3,
+          "median_total_ms": 3742.97,
+          "paired_speedup_vs_donor": 1.4736
+        }
+      },
+      "paired_rows": [
+        [
+          1265.19,
+          true
+        ],
+        [
+          1260.18,
+          true
+        ],
+        [
+          1217.6,
+          true
+        ],
+        [
+          3242.72,
+          true
+        ],
+        [
+          3517.75,
+          true
+        ],
+        [
+          3799.36,
+          true
+        ],
+        [
+          2112.69,
+          true
+        ],
+        [
+          4479.8,
+          false
+        ],
+        [
+          4529.12,
+          false
+        ],
+        [
+          4446.47,
+          false
+        ],
+        [
+          1318.87,
+          true
+        ],
+        [
+          777.37,
+          true
+        ],
+        [
+          5401.82,
+          true
+        ],
+        [
+          5466.16,
+          true
+        ],
+        [
+          5536.53,
+          true
+        ]
+      ]
+    }
+  }
+}

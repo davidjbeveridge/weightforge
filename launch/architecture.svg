@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" role="img" aria-labelledby="title desc">
+  <title id="title">WeightForge's frozen-model inference path</title>
+  <desc id="desc">The prompt enters the first 16 layers of Qwen3.5-9B. A four-head readout inspects the last prompt token. Prefill resumes using the same cache; steering and stopping rules are selected from the readout signals. Generation remains autoregressive.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M1 1l6 3-6 3z" fill="#376053"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="660" fill="#f7f5ef"/>
+  <g font-family="system-ui, sans-serif" fill="#17362c">
+    <text x="56" y="58" font-size="18" font-weight="700" letter-spacing="3">WEIGHTFORGE · FROZEN CANDIDATE</text>
+    <text x="56" y="113" font-size="48" font-weight="750">One prefill, a decision halfway through</text>
+    <text x="56" y="154" font-size="23">Qwen3.5-9B-4bit · 24 recurrent linear-attention layers + 8 full-attention layers</text>
+    <g fill="#e4eee7" stroke="#779086">
+      <rect x="56" y="205" width="200" height="110" rx="9"/>
+      <rect x="310" y="205" width="222" height="110" rx="9"/>
+      <rect x="586" y="205" width="230" height="110" rx="9"/>
+      <rect x="870" y="205" width="274" height="110" rx="9"/>
+    </g>
+    <g font-size="23" font-weight="700">
+      <text x="76" y="249">Prompt</text>
+      <text x="330" y="249">First 16 layers</text>
+      <text x="606" y="249">Remaining layers</text>
+      <text x="890" y="249">Autoregressive decode</text>
+    </g>
+    <g font-size="19">
+      <text x="76" y="282">Chat template</text>
+      <text x="330" y="282">Intermediate state</text>
+      <text x="606" y="282">Same prefill cache</text>
+      <text x="890" y="282">Generate, check, stop</text>
+    </g>
+    <g stroke="#376053" stroke-width="3" fill="none" marker-end="url(#arrow)">
+      <path d="M256 260h46"/>
+      <path d="M532 260h46"/>
+      <path d="M816 260h46"/>
+      <path d="M421 315v58"/>
+      <path d="M558 459h63"/>
+      <path d="M701 380v-58"/>
+      <path d="M1007 380v-58"/>
+    </g>
+    <rect x="240" y="380" width="318" height="158" rx="9" fill="#fff" stroke="#779086"/>
+    <rect x="628" y="380" width="516" height="196" rx="9" fill="#fff" stroke="#779086"/>
+    <text x="264" y="424" font-size="24" font-weight="700">Layer-16 readout</text>
+    <text x="264" y="461" font-size="21">Four binary heads score the</text>
+    <text x="264" y="489" font-size="21">final prompt-token state:</text>
+    <text x="264" y="516" font-size="19">tool · structured · code · reasoning</text>
+    <text x="652" y="424" font-size="24" font-weight="700">Steering and stop rules</text>
+    <g font-size="21">
+      <text x="652" y="461">JSON → complete object</text>
+      <text x="652" y="491">Code → parseable fenced Python</text>
+      <text x="652" y="521">Reasoning → steering + FINAL: number</text>
+      <text x="652" y="551">Prose → conciseness steering</text>
+    </g>
+    <text x="56" y="621" font-size="19">The checkpoint stays frozen. Steering adds residual vectors at layer depths 16, 20 and 24.</text>
+  </g>
+</svg>

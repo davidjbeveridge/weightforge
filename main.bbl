@@ -1,0 +1,65 @@
+\begin{thebibliography}{10}
+
+\bibitem{jeveration}
+Yuhe Liu, Qi~Li, Shihua Zhang, and Xinchao Wang.
+\newblock Jeveration: System one models now generate.
+\newblock \href{https://arxiv.org/abs/2611.24738}{arXiv:2611.24738}, 2026.
+
+\bibitem{ncm}
+Hermann Kumbong, Ishan~S. Khare, Iddah Mlauzi, Andrew Woen, Charles Ding,
+  E.~Kelly Buchanan, Simran Arora, Azalia Mirhoseini, and Christopher R{\'e}.
+\newblock Next-concept modeling: Fast, parallel coarse-to-fine text generation.
+\newblock \href{https://arxiv.org/abs/2610.14162}{arXiv:2610.14162}, 2026.
+
+\bibitem{qwen35}
+{Qwen Team}.
+\newblock {Qwen3.5-9B} model card.
+\newblock \url{https://huggingface.co/Qwen/Qwen3.5-9B}, 2026.
+
+\bibitem{wsp}
+Rikiya Takehi, Jayden Teoh, Alex Zhang, and Omar Khattab.
+\newblock Sparks of weight-space programming: {LLMs} can natively read \& write
+  neural network weights.
+\newblock \url{https://rikiyat.github.io/blog/weight-space-programming/}, 2026.
+
+\bibitem{weightcode}
+Bo~Li, Taoyong Cui, Bob Zhang, Mengran Li, Chengyang Zhang, Yang Zhang,
+  Pheng~Ann Heng, Wanli Ouyang, Pengfei Li, Luxia Zhang, Zhenfei Yin, Yingcheng
+  Wu, and Ling Yang.
+\newblock {WeightCode}: Installing new capabilities into neural networks via
+  weight-space programming.
+\newblock \href{https://arxiv.org/abs/2611.25476}{arXiv:2611.25476}, 2026.
+
+\bibitem{texttolora}
+Rujikorn Charakorn, Edoardo Cetin, Yujin Tang, and Robert~Tjarko Lange.
+\newblock {Text-to-LoRA}: Instant transformer adaption.
+\newblock \href{https://arxiv.org/abs/2506.06105}{arXiv:2506.06105}, 2025.
+
+\bibitem{activationengineering}
+Alexander~Matt Turner, Lisa Thiergart, Gavin Leech, David Udell, Juan~J.
+  Vazquez, Ulisse Mini, and Monte MacDiarmid.
+\newblock Steering language models with activation engineering.
+\newblock \href{https://arxiv.org/abs/2308.10248}{arXiv:2308.10248}, 2023.
+
+\bibitem{leviathan}
+Yaniv Leviathan, Matan Kalman, and Yossi Matias.
+\newblock Fast inference from transformers via speculative decoding.
+\newblock \href{https://arxiv.org/abs/2211.17192}{arXiv:2211.17192}, 2022.
+
+\bibitem{chen}
+Charlie Chen, Sebastian Borgeaud, Geoffrey Irving, Jean-Baptiste Lespiau,
+  Laurent Sifre, and John Jumper.
+\newblock Accelerating large language model decoding with speculative sampling.
+\newblock \href{https://arxiv.org/abs/2302.01318}{arXiv:2302.01318}, 2023.
+
+\bibitem{dflash}
+Jian Chen, Yesheng Liang, and Zhijian Liu.
+\newblock {DFlash}: Block diffusion for flash speculative decoding.
+\newblock \href{https://arxiv.org/abs/2602.06036}{arXiv:2602.06036}, 2026.
+
+\bibitem{gateddelta}
+Songlin Yang, Jan Kautz, and Ali Hatamizadeh.
+\newblock Gated delta networks: Improving {Mamba2} with delta rule.
+\newblock \href{https://arxiv.org/abs/2412.06464}{arXiv:2412.06464}, 2024.
+
+\end{thebibliography}

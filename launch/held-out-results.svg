@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" role="img" aria-labelledby="title desc">
+  <title id="title">Held-out speed and task passes for WeightForge</title>
+  <desc id="desc">Original: 54.507 seconds and 12 of 15 tasks. Frozen add-on: 37.734 seconds and 14 of 15 tasks. Speedup is 1.44 times with a 95 percent paired bootstrap interval of 1.19 to 1.91. Two more passes observed, exact McNemar p equals 0.625.</desc>
+  <rect width="1200" height="660" fill="#f7f5ef"/>
+  <g font-family="system-ui, sans-serif" fill="#17362c">
+    <text x="56" y="59" font-size="18" font-weight="700" letter-spacing="3">WEIGHTFORGE · HELD-OUT EVALUATION</text>
+    <text x="56" y="115" font-size="48" font-weight="750">Two more passes, 31% less time</text>
+    <text x="56" y="157" font-size="23">15 held-out tasks · two warm passes per task · M2 Max / MLX</text>
+    <text x="56" y="238" font-size="24" font-weight="700">Warm generation time</text>
+    <text x="910" y="238" font-size="24" font-weight="700">Tasks passed</text>
+    <line x1="56" x2="1144" y1="257" y2="257" stroke="#779086"/>
+    <text x="56" y="313" font-size="24">Original Qwen3.5-9B</text>
+    <rect x="337" y="286" width="470" height="39" rx="4" fill="#d4ded8"/>
+    <text x="350" y="313" font-size="22">54.507 s</text>
+    <text x="910" y="313" font-size="29" font-weight="700">12 / 15</text>
+    <text x="56" y="393" font-size="24">Frozen WeightForge</text>
+    <rect x="337" y="366" width="325.38" height="39" rx="4" fill="#255f4a"/>
+    <text x="350" y="393" font-size="22" fill="#fff">37.734 s</text>
+    <text x="910" y="393" font-size="29" font-weight="700">14 / 15</text>
+    <line x1="56" x2="1144" y1="443" y2="443" stroke="#779086"/>
+    <text x="56" y="514" font-size="43" font-weight="750">1.44× speedup</text>
+    <text x="56" y="553" font-size="23">95% paired bootstrap CI: 1.19–1.91×</text>
+    <text x="645" y="509" font-size="23">Three tasks gained; one regressed.</text>
+    <text x="645" y="550" font-size="23">Exact McNemar p = 0.625</text>
+    <text x="56" y="620" font-size="18">Time is the sum of per-task warm medians. No energy, dollar cost, or per-arm memory comparison.</text>
+  </g>
+</svg>
